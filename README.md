@@ -29,41 +29,54 @@
 
 Software engineering teams need a reliable, centralized system to capture bug reports, triage severity, assign ownership, track status transitions, and preserve an auditable history of resolution work. Ad-hoc spreadsheets and chat threads scatter reproduction context, obscure critical blockers, and lack consistent workflow enforcement.
 
-**DevTrack** solves this by providing a dark-first, production-style issue tracking and bug management platform backed by **MongoDB** and **Express.js**. Every issue creation, field update, status transition, and deletion is validated on both client and server, persisted in MongoDB Atlas (or local MongoDB), and logged to an immutable activity audit trail.
+**DevTrack** solves this by providing a dark-first, production-style issue tracking and bug management platform backed by **MongoDB** and **Express.js**. Every issue creation, field update, status transition, and deletion is validated on both client and server, persisted in MongoDB Atlas (or local MongoDB), and logged to an activity audit trail.
 
-When MongoDB is unavailable or `MONGODB_URI` is unconfigured, DevTrack explicitly fails safe with HTTP `503 Service Unavailable` and surfaces a clear diagnostic banner rather than silently falling back to mock or `localStorage` data.
+When MongoDB is unavailable or `MONGODB_URI` is unconfigured, DevTrack explicitly fails safely with HTTP `503 Service Unavailable` and displays a diagnostic banner rather than silently falling back to mock or `localStorage` data.
 
 ---
 
 ## 2. Features & Functionality
 
-- **Live Workspace Dashboard (`/`)**:
-  - Real-time MongoDB aggregation KPI cards: Total Issues, Open, In Progress, Resolved, Critical, and Resolution Rate (%).
+- **Live Workspace Dashboard (`/`)**
+  - MongoDB aggregation KPI cards: Total Issues, Open, In Progress, Resolved, Critical, and Resolution Rate.
   - Priority Distribution (`Low`, `Medium`, `High`, `Critical`) and Workflow Status Breakdown (`Open`, `In Progress`, `In Review`, `Resolved`, `Closed`).
   - Recent Issues quick-navigation list and Recent Activity audit feed.
-- **Full Issue Lifecycle Management (CRUD)**:
-  - Create Issue (`/issues/new`), Issue Details (`/issues/:id`), Edit Issue (`/issues/:id/edit`), Quick Status Update (`PATCH /api/issues/:id/status`), and Delete with accessible confirmation dialog.
+
+- **Full Issue Lifecycle Management (CRUD)**
+  - Create Issue (`/issues/new`), Issue Details (`/issues/:id`), Edit Issue (`/issues/:id/edit`), Quick Status Update (`PATCH /api/issues/:id/status`), and Delete with confirmation.
   - Auto-generated sequential human-readable keys (`DT-1`, `DT-2`, ...).
   - Automatic `resolvedAt` timestamp management when transitioning into or out of `Resolved` / `Closed`.
-- **Search, Multi-Filtering, Sorting & Pagination (`/issues`)**:
+
+- **Search, Multi-Filtering, Sorting & Pagination (`/issues`)**
   - Debounced regex-escaped search across `title`, `description`, and `issueKey`.
   - Filter by `status`, `priority`, `category`, and `assignee`.
-  - Sort by `newest`, `oldest`, `priority_desc` (severity-ranked `Critical > High > Medium > Low`), `priority_asc`, and `updated`.
-  - Server-side pagination (`page`, `limit`) with safe fallback when deleting the last record on a later page.
-- **Activity History Audit Trail**:
-  - Records `created`, `updated`, `status_changed`, and `deleted` events with actor attribution and field-level `from → to` diffs.
-- **JWT Authentication & Role-Based Access Control (RBAC)**:
-  - Password hashing with `bcryptjs` (`passwordHash` excluded from queries and JSON serialization via Mongoose `select: false` and `toJSON` transforms).
-  - Signed `HS256` JWT Bearer authentication held strictly in client JS/React memory (zero `localStorage` or `sessionStorage` token storage).
-  - One-time **Initial Admin Setup** (`/api/auth/bootstrap-admin`) that automatically locks once the first `Admin` account exists; public registration (`/api/auth/register`) provisions `Developer` accounts only.
-  - **Admin vs Developer RBAC**: Administrators manage team accounts/roles (`/users`, `/api/users/*`) and permanent issue deletion (`DELETE /api/issues/:id`), while Developers report, triage, edit, and transition issues without administrative or destructive privileges.
-- **API & Audit Hardening**:
-  - `express-rate-limit` on `/api/*` and stricter limits on `/api/auth/*`.
-  - Explicit origin allowlist CORS (`CORS_ORIGIN` + `APP_URL`) without non-production wildcard bypasses.
-  - Helmet security headers with Vite-compatible & AI-Studio-iframe-compatible Content Security Policy (`frame-ancestors`), production error sanitization, and server-derived `reporter`/`actor` identity attribution from `req.user`.
-- **Diagnostics & UX Polish (`/settings`)**:
-  - Live `/api/health` diagnostics showing MongoDB connection state, database name (non-production), security posture, and uptime without exposing credentials.
-  - Responsive collapsible sidebar navigation, loading skeletons, empty states, and toast notifications.
+  - Sort by `newest`, `oldest`, `priority_desc`, `priority_asc`, and `updated`.
+  - Server-side pagination with safe handling when deleting the last record on a later page.
+
+- **Activity History Audit Trail**
+  - Records `created`, `updated`, `status_changed`, and `deleted` events.
+  - Includes actor attribution and field-level `from → to` changes.
+
+- **JWT Authentication & Role-Based Access Control (RBAC)**
+  - Password hashing using `bcryptjs`.
+  - Password hashes excluded from normal queries and JSON serialization.
+  - Signed `HS256` JWT authentication held in React memory rather than `localStorage` or `sessionStorage`.
+  - One-time Initial Admin Setup that locks after the first Admin account is created.
+  - Public registration provisions Developer accounts only.
+  - Administrators manage team accounts, roles, and permanent issue deletion.
+  - Developers can report, triage, edit, and transition issues without administrative privileges.
+
+- **API & Security**
+  - `express-rate-limit` on API routes and stricter limits on authentication endpoints.
+  - Explicit CORS origin allowlist using `CORS_ORIGIN` and `APP_URL`.
+  - Helmet security headers and Content Security Policy.
+  - Production error sanitization.
+  - Reporter and audit actor identities derived from the authenticated server-side user.
+
+- **Diagnostics & User Experience**
+  - Settings page with live MongoDB connection diagnostics.
+  - Responsive collapsible sidebar navigation.
+  - Loading skeletons, empty states, confirmation dialogs, and toast notifications.
 
 ---
 
@@ -71,24 +84,36 @@ When MongoDB is unavailable or `MONGODB_URI` is unconfigured, DevTrack explicitl
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Frontend** | React 19, Vite 8, JavaScript (ES Modules), Tailwind CSS v4, React Router DOM v7, Axios, Lucide React |
-| **Backend** | Node.js (v20+), Express.js 4, Mongoose 9, `jsonwebtoken`, `bcryptjs`, `express-rate-limit`, Helmet, CORS, Morgan, dotenv |
-| **Database** | MongoDB / MongoDB Atlas |
-| **Testing** | Vitest 5, Supertest, MongoDB Memory Server (isolated tests only), React Testing Library, JSDOM, Playwright CLI (E2E) |
+| Frontend | React 19, Vite 8, JavaScript ES Modules, Tailwind CSS v4, React Router DOM v7, Axios, Lucide React |
+| Backend | Node.js, Express.js 4, Mongoose 9, JSON Web Token, bcryptjs, express-rate-limit, Helmet, CORS, Morgan, dotenv |
+| Database | MongoDB / MongoDB Atlas |
+| Testing | Vitest, Supertest, MongoDB Memory Server, React Testing Library, JSDOM, Playwright CLI |
 
 ---
 
 ## 4. Application Architecture
 
-DevTrack is structured as separate `/client` and `/server` applications with a unified root full-stack entrypoint (`server.ts`) for single-port environments:
+DevTrack is organized into separate `/client` and `/server` applications, with a unified root entrypoint (`server.ts`) for single-port environments.
 
-1. **Client Layer (`/client`)**: React SPA organized into `layouts/`, `pages/`, `components/`, `hooks/`, `services/`, and `utils/`. Axios (`client/src/services/api.js`) attaches the in-memory JWT Bearer token on protected requests and triggers SPA logout redirect on `401`.
-2. **Server Layer (`/server`)**: Express REST API organized into `config/`, `models/`, `validators/`, `middleware/`, `services/`, `controllers/`, and `routes/`.
-   - **Security & Auth Middleware**: `helmet` + CSP (`config/security.js`), strict `cors` allowlist, `express-rate-limit` (`rateLimiter.js`), `authenticate` (JWT verification + active user lookup), and `requireRole('Admin')`.
-   - **Validators**: Enforce strict string types (blocking NoSQL `$` operator objects), password complexity, lengths, and enum values, while ignoring client-supplied `reporter` and `actor` identities.
-   - **Services**: Perform Mongoose queries, MongoDB `$facet` aggregations, `bcrypt` hashing, and server-attributed `Activity` diff logging.
-   - **Middleware**: Enforces DB availability (`503`), ObjectId validity (`400`), 404 route handling, and production-sanitized error responses.
-3. **Database Layer (MongoDB)**: Persists `User`, `Issue`, `Activity`, and `Counter` collections with credential-safe connection normalization (`normalizeMongoUri`) and single-flight reconnect handling (`ensureDbConnected`).
+1. **Client Layer (`/client`)**
+   - React single-page application.
+   - Organized into layouts, pages, components, hooks, services, and utilities.
+   - Axios handles API communication and attaches the in-memory JWT Bearer token to protected requests.
+   - Authentication failures trigger session clearing and the login flow.
+
+2. **Server Layer (`/server`)**
+   - Express REST API organized into configuration, models, validators, middleware, services, controllers, and routes.
+   - Authentication middleware verifies JWTs and checks the active user.
+   - Role middleware protects administrator-only operations.
+   - Validators enforce input types, lengths, and allowed enum values.
+   - Services handle database operations and activity logging.
+   - Centralized middleware handles database availability, invalid ObjectIds, missing routes, and errors.
+
+3. **Database Layer (MongoDB)**
+   - Stores User, Issue, Activity, and Counter data.
+   - Mongoose models enforce schema-level validation.
+   - Counter documents support sequential issue-key generation.
+   - Database connection utilities handle connection configuration and reconnection.
 
 ---
 
@@ -96,42 +121,45 @@ DevTrack is structured as separate `/client` and `/server` applications with a u
 
 ```text
 devtrack/
-├── client/                             # Standalone React + Vite frontend
+├── client/
 │   ├── src/
-│   │   ├── components/                 # ConfirmDialog, ConnectionErrorBanner, EmptyState, IssueForm, LoadingSkeleton, PriorityIndicator, StatusIndicator
-│   │   ├── hooks/                      # useAuth, useDebounce, useToast
-│   │   ├── layouts/                    # AppLayout (responsive sidebar, user badge, top header)
-│   │   ├── pages/                      # AuthPage, DashboardPage, IssuesListPage, CreateIssuePage, IssueDetailsPage, EditIssuePage, UsersPage, SettingsPage, NotFoundPage
-│   │   ├── services/                   # api.js (Axios + memory JWT), authService.js, userService.js, issueService.js
-│   │   ├── tests/                      # AppWorkflows.test.jsx, setup.js
-│   │   └── utils/                      # constants.js, formatters.js
+│   │   ├── components/
+│   │   ├── hooks/
+│   │   ├── layouts/
+│   │   ├── pages/
+│   │   ├── services/
+│   │   ├── tests/
+│   │   └── utils/
 │   ├── .env.example
 │   ├── .gitignore
 │   ├── index.html
 │   ├── package.json
-│   └── vite.config.js                  # Proxies /api -> http://localhost:5000
-├── server/                             # Standalone Express + Mongoose backend
+│   └── vite.config.js
+│
+├── server/
 │   ├── src/
-│   │   ├── config/                     # db.js, env.js, security.js (Helmet + CSP)
-│   │   ├── controllers/                # authController.js, userController.js, dashboardController.js, healthController.js, issueController.js
-│   │   ├── middleware/                 # authMiddleware.js, rateLimiter.js, errorHandler.js, notFound.js, requireDb.js, validateObjectId.js
-│   │   ├── models/                     # User.js, Activity.js, Issue.js (Issue + Counter)
-│   │   ├── routes/                     # authRoutes.js, userRoutes.js, dashboardRoutes.js, healthRoutes.js, issueRoutes.js
-│   │   ├── seed/                       # seedIssues.js (explicit backend seed script)
-│   │   ├── services/                   # authService.js, userService.js, dashboardService.js, issueService.js
-│   │   ├── tests/                      # auth.test.js, issues.test.js (isolated), issues.live.test.js (live MongoDB)
-│   │   ├── validators/                 # authValidator.js, issueValidator.js
-│   │   ├── app.js                      # Express app & /api router factory
-│   │   └── server.js                   # Standalone Express server (port 5000)
+│   │   ├── config/
+│   │   ├── controllers/
+│   │   ├── middleware/
+│   │   ├── models/
+│   │   ├── routes/
+│   │   ├── seed/
+│   │   ├── services/
+│   │   ├── tests/
+│   │   ├── validators/
+│   │   ├── app.js
+│   │   └── server.js
 │   ├── .env.example
 │   ├── .gitignore
 │   ├── package.json
 │   ├── vitest.config.js
 │   └── vitest.live.config.js
+│
 ├── docs/
-│   └── screenshots/                    # Real UI and test verification screenshots
-├── src/                                # Root Vite mount bridge for unified server.ts
-├── server.ts                           # Unified Express + Vite server (port 3000)
+│   └── screenshots/
+│
+├── src/
+├── server.ts
 ├── .env.example
 ├── .gitignore
 ├── package.json
@@ -143,49 +171,62 @@ devtrack/
 
 ## 6. MongoDB Database Design & Collections
 
-### `users` Collection (`User` model)
-| Field | Type | Constraints / Notes |
-| :--- | :--- | :--- |
-| `name` | `String` | Required, trimmed, `2–80` characters |
-| `email` | `String` | Required, unique, lowercase, regex-validated, indexed |
-| `passwordHash` | `String` | Required bcrypt hash (`select: false`, stripped from JSON serialization) |
-| `role` | `String` | Enum: `Admin`, `Developer` (default `Developer`, indexed) |
-| `isActive` | `Boolean` | Default `true`, indexed (deactivated accounts blocked from login & API access) |
-| `lastLoginAt` | `Date \| null` | Updated on successful authentication |
-| `createdAt`, `updatedAt` | `Date` | Managed automatically via Mongoose `{ timestamps: true }` |
+### `users` Collection
 
-### `issues` Collection (`Issue` model)
-| Field | Type | Constraints / Notes |
+| Field | Type | Description |
 | :--- | :--- | :--- |
-| `issueKey` | `String` | Unique, uppercase, auto-generated sequential key (`DT-1`, `DT-2`, ...) |
-| `title` | `String` | Required, trimmed, `3–140` characters, text-indexed |
-| `description` | `String` | Required, trimmed, `10–5000` characters, text-indexed |
-| `status` | `String` | Enum: `Open`, `In Progress`, `In Review`, `Resolved`, `Closed` (default `Open`, indexed) |
-| `priority` | `String` | Enum: `Low`, `Medium`, `High`, `Critical` (default `Medium`, indexed) |
-| `priorityRank` | `Number` | Derived severity rank (`1=Low`, `2=Medium`, `3=High`, `4=Critical`) for accurate sorting |
-| `category` | `String` | Required enum: `Bug`, `Frontend`, `Backend`, `API`, `Database`, `Security`, `Performance`, `UI/UX`, `DevOps`, `Other` |
-| `assignee` | `String` | Trimmed, max `80` chars, default `Unassigned`, indexed |
-| `reporter` | `String` | Derived server-side from `req.user.name` on issue creation (`2–80` chars) |
-| `createdBy` | `ObjectId \| null` | Optional ref to `User` (`req.user._id`), preserving compatibility with pre-auth records |
-| `resolutionNotes` | `String` | Trimmed, max `2000` chars, default `""` |
-| `resolvedAt` | `Date \| null` | Automatically set on `Resolved`/`Closed`, cleared if reopened |
-| `createdAt`, `updatedAt` | `Date` | Managed automatically via Mongoose `{ timestamps: true }` |
+| `name` | String | Required user name |
+| `email` | String | Unique, lowercase email address |
+| `passwordHash` | String | Bcrypt password hash |
+| `role` | String | `Admin` or `Developer` |
+| `isActive` | Boolean | Account activation status |
+| `lastLoginAt` | Date | Last successful login |
+| `createdAt`, `updatedAt` | Date | Automatically managed timestamps |
 
-### `activities` Collection (`Activity` model)
-| Field | Type | Constraints / Notes |
+### `issues` Collection
+
+| Field | Type | Description |
 | :--- | :--- | :--- |
-| `issueId` | `ObjectId` | Ref `Issue`, required, indexed |
-| `issueKey` | `String` | Preserved uppercase key (`DT-xxx`) so audit trails stay legible after deletion |
-| `issueTitle` | `String` | Preserved issue title (max `140` chars) |
-| `action` | `String` | Enum: `created`, `updated`, `status_changed`, `deleted` |
-| `actor` | `String` | Derived server-side from authenticated `req.user.name` |
-| `actorId` | `ObjectId \| null` | Optional ref to `User` (`req.user._id`) |
-| `summary` | `String` | Required human-readable event summary (max `500` chars) |
-| `changes` | `Array` | Array of `{ field, from, to }` diff objects |
-| `createdAt`, `updatedAt` | `Date` | Indexed descending by `createdAt` for fast activity feeds |
+| `issueKey` | String | Unique sequential key such as `DT-1` |
+| `title` | String | Issue title |
+| `description` | String | Detailed issue description |
+| `status` | String | Open, In Progress, In Review, Resolved, Closed |
+| `priority` | String | Low, Medium, High, Critical |
+| `priorityRank` | Number | Numeric severity ranking |
+| `category` | String | Bug, Frontend, Backend, API, Database, Security, Performance, UI/UX, DevOps, Other |
+| `assignee` | String | Assigned team member |
+| `reporter` | String | Authenticated issue creator |
+| `createdBy` | ObjectId | Optional reference to User |
+| `resolutionNotes` | String | Resolution details |
+| `resolvedAt` | Date | Resolution timestamp |
+| `createdAt`, `updatedAt` | Date | Automatically managed timestamps |
 
-### `counters` Collection (`Counter` model)
-- Stores atomic sequence document `{ _id: 'issueKey', seq: Number }` incremented via `findOneAndUpdate` for collision-free issue keys.
+### `activities` Collection
+
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `issueId` | ObjectId | Reference to Issue |
+| `issueKey` | String | Preserved issue key |
+| `issueTitle` | String | Preserved issue title |
+| `action` | String | Created, updated, status_changed, deleted |
+| `actor` | String | Authenticated user name |
+| `actorId` | ObjectId | Optional reference to User |
+| `summary` | String | Human-readable event summary |
+| `changes` | Array | Field-level change records |
+| `createdAt`, `updatedAt` | Date | Activity timestamps |
+
+### `counters` Collection
+
+Stores the atomic sequence document used to generate unique issue keys.
+
+Example:
+
+```json
+{
+  "_id": "issueKey",
+  "seq": 1
+}
+```
 
 ---
 
@@ -193,200 +234,362 @@ devtrack/
 
 Base prefix: `/api`
 
-| Method | Endpoint | Auth / Role | Purpose | Responses |
-| :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/api/health` | Public | Check Express API & MongoDB readiness | `200` (connected), `503` (disconnected) |
-| `GET` | `/api/auth/bootstrap-status` | Public | Check whether initial Admin exists (`{ hasAdmin }`) | `200`, `503` |
-| `POST` | `/api/auth/bootstrap-admin` | Public (1-time) | Create first `Admin` account when none exists | `201`, `400`, `403`, `409`, `429` |
-| `POST` | `/api/auth/register` | Public | Register a `Developer` account (Admin escalation rejected) | `201`, `400`, `403`, `409`, `429` |
-| `POST` | `/api/auth/login` | Public | Authenticate with email/password & receive JWT | `200`, `400`, `401`, `403`, `429` |
-| `GET` | `/api/auth/me` | Authenticated | Retrieve current authenticated user profile | `200`, `401`, `403` |
-| `GET` | `/api/users` | `Admin` | List all team user accounts | `200`, `401`, `403` |
-| `POST` | `/api/users` | `Admin` | Provision a new `Admin` or `Developer` user | `201`, `400`, `401`, `403`, `409` |
-| `PATCH` | `/api/users/:id/role` | `Admin` | Update user `role` or `isActive` status | `200`, `400`, `401`, `403`, `404` |
-| `DELETE` | `/api/users/:id` | `Admin` | Remove a user account (self/last-admin protected) | `200`, `400`, `401`, `403`, `404` |
-| `GET` | `/api/dashboard/stats` | Authenticated | Aggregated counts, distributions, recent issues & activity | `200`, `401`, `503` |
-| `GET` | `/api/issues` | Authenticated | List issues with search, filters, sorting, and pagination | `200`, `400`, `401`, `503` |
-| `GET` | `/api/issues/:id` | Authenticated | Retrieve single issue + chronological `activities` | `200`, `400`, `401`, `404`, `503` |
-| `POST` | `/api/issues` | Authenticated | Create issue (`reporter` & `actor` from JWT) | `201`, `400`, `401`, `503` |
-| `PUT` | `/api/issues/:id` | Authenticated | Update issue fields & log server-attributed diff | `200`, `400`, `401`, `404`, `503` |
-| `PATCH` | `/api/issues/:id/status` | Authenticated | Transition status & update resolution notes | `200`, `400`, `401`, `404`, `503` |
-| `DELETE` | `/api/issues/:id` | `Admin` | Delete issue from MongoDB & record `deleted` activity | `200`, `400`, `401`, `403`, `404`, `503` |
+### Health & Authentication
 
-### Query Parameters (`GET /api/issues`)
-- `page` (default `1`), `limit` (default `12`, max `50`)
-- `search` (case-insensitive escaped regex across `title`, `description`, `issueKey`)
-- `status` (`Open`, `In Progress`, `In Review`, `Resolved`, `Closed`)
-- `priority` (`Low`, `Medium`, `High`, `Critical`)
-- `category` (`Bug`, `Frontend`, `Backend`, `API`, `Database`, `Security`, `Performance`, `UI/UX`, `DevOps`, `Other`)
-- `assignee` (exact name or `Unassigned`)
-- `sort` (`newest`, `oldest`, `priority_desc`, `priority_asc`, `updated`)
+| Method | Endpoint | Access | Purpose |
+| :--- | :--- | :--- | :--- |
+| GET | `/api/health` | Public | Check API and database readiness |
+| GET | `/api/auth/bootstrap-status` | Public | Check whether initial Admin exists |
+| POST | `/api/auth/bootstrap-admin` | Public, one-time | Create the first Admin |
+| POST | `/api/auth/register` | Public | Register a Developer |
+| POST | `/api/auth/login` | Public | Authenticate and receive JWT |
+| GET | `/api/auth/me` | Authenticated | Retrieve current user profile |
+
+### User Management
+
+| Method | Endpoint | Access | Purpose |
+| :--- | :--- | :--- | :--- |
+| GET | `/api/users` | Admin | List team accounts |
+| POST | `/api/users` | Admin | Create an Admin or Developer |
+| PATCH | `/api/users/:id/role` | Admin | Update role or account status |
+| DELETE | `/api/users/:id` | Admin | Delete a user account |
+
+### Dashboard & Issue Management
+
+| Method | Endpoint | Access | Purpose |
+| :--- | :--- | :--- | :--- |
+| GET | `/api/dashboard/stats` | Authenticated | Retrieve dashboard statistics |
+| GET | `/api/issues` | Authenticated | List, filter, sort, and paginate issues |
+| GET | `/api/issues/:id` | Authenticated | Retrieve issue details and activity |
+| POST | `/api/issues` | Authenticated | Create an issue |
+| PUT | `/api/issues/:id` | Authenticated | Update issue fields |
+| PATCH | `/api/issues/:id/status` | Authenticated | Change issue status |
+| DELETE | `/api/issues/:id` | Admin | Delete an issue and record its audit event |
+
+### Issue List Query Parameters
+
+- `page` — Page number (default: 1).
+- `limit` — Items per page (default: 12, maximum: 50).
+- `search` — Search title, description, and issue key.
+- `status` — Filter by workflow status.
+- `priority` — Filter by priority.
+- `category` — Filter by issue category.
+- `assignee` — Filter by assigned user.
+- `sort` — `newest`, `oldest`, `priority_desc`, `priority_asc`, or `updated`.
 
 ---
 
 ## 8. Setup & Installation Instructions
 
 ### Prerequisites
-- **Node.js** `>= 20.x` (verified on `v22.24.0`)
-- **npm** `>= 10.x`
-- A **MongoDB Atlas** cluster (with IP Access List configured) or local **MongoDB** instance
+
+- Node.js 20 or later.
+- npm 10 or later.
+- MongoDB Atlas cluster or local MongoDB instance.
+
+### Clone the Repository
+
+```bash
+git clone https://github.com/Mano-grd/devtrack-mern-issue-tracker.git
+cd devtrack-mern-issue-tracker
+```
 
 ### Install Dependencies
 
-**Unified workspace (root):**
+For the root workspace:
+
 ```bash
 npm install
 ```
 
-**Or standalone `/server` and `/client`:**
+Alternatively, install the frontend and backend separately:
+
 ```bash
-cd server && npm install
-cd ../client && npm install
+cd server
+npm install
+
+cd ../client
+npm install
 ```
 
-### Seed Optional Sample Data
-Ensure `MONGODB_URI` is set, then run:
-```bash
-# Seed 12 sample issues if collection is empty
-npm run seed
+### Configure Environment Variables
 
-# Or reset existing issues/activities/counters and re-seed
-cd server && npm run seed -- --reset
+Copy the relevant `.env.example` files into `.env` files and provide your own local configuration.
+
+Do not commit `.env` files or real credentials.
+
+### Optional Sample Data
+
+Ensure `MONGODB_URI` is configured before running the seed script.
+
+```bash
+npm run seed
+```
+
+To reset existing issue data and seed again:
+
+```bash
+cd server
+npm run seed -- --reset
 ```
 
 ---
 
 ## 9. Environment Variable Configuration
 
-Copy `.env.example` files before running locally. **Never commit `.env` files or real credentials.**
+### Root `.env`
 
-### Root `.env` (see `.env.example`)
-| Variable | Description | Example / Default |
-| :--- | :--- | :--- |
-| `PORT` | Port for unified `server.ts` | `3000` |
-| `NODE_ENV` | Runtime mode (`development`, `production`, `test`) | `development` |
-| `MONGODB_URI` | Least-privilege MongoDB Atlas user (`readWrite` scoped only to `devtrack`) | `mongodb+srv://<least-privilege-user>:<password>@<cluster-url>/devtrack?retryWrites=true&w=majority` |
-| `CORS_ORIGIN` | Comma-separated allowed browser origins | `http://localhost:3000` |
-| `JWT_SECRET` | Cryptographically random signing secret for HS256 JWTs (recommended >= 64 hex chars in production) | `replace_with_a_64_char_cryptographically_random_hex_secret` |
-| `JWT_EXPIRES_IN` | Token lifetime | `7d` |
-| `BCRYPT_ROUNDS` | Bcrypt salt cost factor (`8–14`) | `10` |
-| `VITE_API_BASE_URL` | Frontend API base path | `/api` |
+| Variable | Description |
+| :--- | :--- |
+| `PORT` | Unified application port |
+| `NODE_ENV` | Runtime environment |
+| `MONGODB_URI` | MongoDB connection URI |
+| `CORS_ORIGIN` | Allowed frontend origins |
+| `JWT_SECRET` | JWT signing secret |
+| `JWT_EXPIRES_IN` | JWT token lifetime |
+| `BCRYPT_ROUNDS` | Password hashing cost factor |
+| `VITE_API_BASE_URL` | Frontend API base path |
 
-### Standalone Server (`server/.env.example`) & Client (`client/.env.example`)
-- `server/.env`: `PORT=5000`, `NODE_ENV=development`, `MONGODB_URI=...`, `CORS_ORIGIN=http://localhost:5173`, `JWT_SECRET=...`, `JWT_EXPIRES_IN=7d`, `BCRYPT_ROUNDS=10`
-- `client/.env`: `VITE_API_BASE_URL=/api` (proxied to `http://localhost:5000` via `client/vite.config.js`)
+Example placeholders:
 
-### Initial Workspace Authentication Setup
-1. Start the application and open it in the browser (`/login`).
-2. When no `Admin` user exists in MongoDB (`hasAdmin: false`), the **Admin Setup** tab is unlocked so you can create the first `Admin` account securely without hardcoded seed passwords.
-3. Once created, one-time Admin bootstrap locks (`403 Forbidden`). Team members can self-register as `Developer`, and Administrators can provision or promote accounts under **Users & Roles** (`/users`).
+```env
+PORT=3000
+NODE_ENV=development
+MONGODB_URI=mongodb://<username>:<password>@<host>/<database>
+CORS_ORIGIN=http://localhost:3000
+JWT_SECRET=<your-strong-random-secret>
+JWT_EXPIRES_IN=7d
+BCRYPT_ROUNDS=10
+VITE_API_BASE_URL=/api
+```
+
+### Standalone Server
+
+The standalone server uses `server/.env` with its own port and allowed frontend origin.
+
+### Standalone Client
+
+The client uses `client/.env` for `VITE_API_BASE_URL`. The Vite development server proxies API requests to the backend.
+
+### Initial Admin Setup
+
+1. Start the application and open `/login`.
+2. If no Admin exists, the initial Admin setup option becomes available.
+3. Create the first Admin account.
+4. The one-time bootstrap process locks after the first Admin is created.
+5. Developers can register through the registration flow.
+6. Administrators can manage accounts through **Users & Roles**.
 
 ---
 
 ## 10. Commands to Run Frontend & Backend
 
-### Separate Backend & Frontend (Standard Local MERN)
+### Separate Backend & Frontend
+
+**Terminal 1 — Backend**
+
 ```bash
-# Terminal 1 — Express REST API (http://localhost:5000)
 cd server
 npm run dev
+```
 
-# Terminal 2 — Vite React Frontend (http://localhost:5173, proxies /api -> :5000)
+Backend address:
+
+```text
+http://localhost:5000
+```
+
+**Terminal 2 — Frontend**
+
+```bash
 cd client
 npm run dev
 ```
 
-### Unified Full-Stack Server (Port 3000)
+Frontend address:
+
+```text
+http://localhost:5173
+```
+
+### Unified Full-Stack Server
+
 ```bash
-npm run dev        # Development (tsx server.ts with Vite middleware)
-npm run build      # Production frontend bundle (vite build -> dist/)
-npm start          # Production server (node server.ts)
+npm run dev
+```
+
+Build the frontend:
+
+```bash
+npm run build
+```
+
+Start the production server:
+
+```bash
+npm start
 ```
 
 ---
 
 ## 11. Testing Instructions
 
-DevTrack separates isolated unit/in-memory tests from live MongoDB Atlas integration tests:
+DevTrack uses Vitest for automated tests, Supertest for backend API testing, React Testing Library for frontend workflows, and MongoDB Memory Server for isolated database tests.
+
+### Run Automated Tests
 
 ```bash
-# 1. Isolated backend (MongoDB Memory Server + Supertest) & frontend (React Testing Library) tests
 npm test
+```
 
-# 2. Live Express + MongoDB Atlas integration tests (requires running server & connected MongoDB)
+### Run Live MongoDB Integration Tests
+
+```bash
 npm run test:live
+```
 
-# 3. TypeScript & Vite production build checks
+Live integration tests require the appropriate database configuration and credentials.
+
+### Run Build and Lint Checks
+
+```bash
 npm run lint
 npm run build
 ```
 
-You can also run standalone package tests inside `server/` (`cd server && npm test`) or `client/` (`cd client && npm test`).
+Tests can also be run independently inside the `server/` and `client/` directories.
 
 ---
 
 ## 12. QA Verification Results
 
-The full verification & security test suite was executed against the codebase and live MongoDB Atlas (`devtrack`):
+The following results were reported during the project's QA verification process.
 
-| Check | Command / Tool | Result | Details |
-| :--- | :--- | :--- | :--- |
-| **Isolated Automated Suite** | `npm test` | **27 / 27 Passed** | 11 issue API/validation tests (`issues.test.js`) + 7 security/auth/RBAC/rate-limit/CORS/audit tests (`auth.test.js`) + 9 frontend RTL workflow & RBAC tests (`AppWorkflows.test.jsx`) |
-| **Live MongoDB Atlas Suite** | `npm run test:live` | **3 / 3 Passed** | Verified `/api/health`, Helmet/CSP headers, `401` unauthenticated enforcement, `403` Admin escalation block, and live Atlas safety (`issues.live.test.js`) |
-| **Production Build** | `npm run build` | **Passed** | `vite build` compiled cleanly into `dist/` |
-| **Type Check / Lint** | `npm run lint` | **Passed** | `tsc --noEmit` exited with code 0 |
+| Check | Command / Tool | Reported Result |
+| :--- | :--- | :--- |
+| Automated Test Suite | `npm test` | 27 / 27 passed during the reported QA run |
+| Live MongoDB Integration | `npm run test:live` | 3 / 3 passed during the reported QA run |
+| Production Build | `npm run build` | Passed |
+| Type Check / Lint | `npm run lint` | Passed |
+| Browser Workflow Testing | Playwright Chromium | 10 / 10 workflows passed during the reported QA run |
+
+The reported checks covered issue operations, validation, authentication, role-based access, frontend workflows, database connectivity, and security-related behavior.
+
+**Note:** These are results from the reported QA runs, not a claim that every test was rerun after every subsequent code change. The live integration suite is separate from the default automated test command.
 
 ---
 
 ## 13. Known Limitations
 
-- **In-Memory JWT Session Persistence:** Access tokens are stored strictly in React/JS memory rather than `localStorage` to mitigate XSS token theft; refreshing the browser tab requires signing back in (a production upgrade would pair short-lived access tokens with `HttpOnly; Secure; SameSite=Strict` refresh cookies).
-- **Single-Node Rate Limiter Store:** `express-rate-limit` currently uses the default in-memory store; horizontal multi-instance deployments should configure a shared Redis store.
-- **No Email Password Reset Flow:** Account provisioning and deactivation are managed by Administrators under `/users`; self-service email password reset tokens are not implemented.
-- **Audit Trail Retention on Delete:** Deleting an issue removes the `Issue` document while intentionally preserving its `Activity` audit records (so deletion events remain visible on the Dashboard activity feed).
-- **Polling / Refresh Sync:** Real-time WebSocket push updates are not configured; pages load fresh state on navigation and explicit refresh actions.
+- **In-Memory JWT Sessions:** Access tokens are stored in React memory. Refreshing the browser tab requires signing in again.
+- **Single-Node Rate Limiting:** The default rate limiter uses an in-memory store. Multi-instance deployments should use a shared store such as Redis.
+- **No Email Password Reset:** Self-service password reset through email is not implemented.
+- **Audit Trail Retention:** Deleting an issue preserves its activity records so deletion history remains available.
+- **No WebSocket Updates:** Real-time push updates are not configured. Pages refresh their data through navigation and explicit refresh actions.
+- **Frontend and Backend Test Separation:** Component tests use mocked API services, so they do not independently verify every real frontend/backend HTTP interaction.
 
 ---
 
 ## 14. Screenshots & Demonstration Instructions
 
-Capture real screenshots from your running instance and place them inside `docs/screenshots/`:
+Screenshots can be added to `docs/screenshots/` to demonstrate the application.
 
-- `docs/screenshots/dashboard.png` — Dashboard metrics, distributions, recent issues, and recent activity
-- `docs/screenshots/create-issue.png` — Create Issue form and validation
-- `docs/screenshots/issue-details.png` — Issue Details, status transition panel, and Activity History
-- `docs/screenshots/all-issues.png` — All Issues search, multi-filter toolbar, and paginated table
-- `docs/screenshots/mongodb-status.png` — Settings & About page showing live MongoDB connection status
-- `docs/screenshots/testing-results.png` — Terminal output from `npm test` and `npm run test:live`
+Suggested screenshots:
 
-See [`docs/screenshots/README.md`](docs/screenshots/README.md) for screenshot guidelines.
+- `dashboard.png` — Dashboard metrics, issue distribution, and recent activity.
+- `create-issue.png` — Create Issue form and validation.
+- `issue-details.png` — Issue details, status controls, and activity history.
+- `all-issues.png` — Search, filters, and issue table.
+- `mongodb-status.png` — Settings page showing database connection status.
+- `testing-results.png` — Terminal output from automated tests.
+
+Only include genuine screenshots captured from the running application. Do not use fabricated UI or test-result images.
 
 ---
 
 ## 15. Code0 AI Development Experience
 
-> **Status Note:** Code0 was **not** used during the automated generation or QA phases in this environment; no fabricated Code0 usage is recorded here. Before final submission, complete the 4 activity templates below with your own actual **Code0** session notes (actual prompts, Code0 suggestions, independent verification, and outcomes).
+Code0 was used through its VS Code extension to assist with codebase analysis, security assessment, and test coverage review. The following activities document the actual Code0-assisted work performed during development.
 
-### Activity 1: Mongoose Schema & Input Validation Audit *(To Document After Code0 Session)*
-- **Development Task:** Review `Issue` and `Activity` schemas and input validation rules in `server/src/validators/issueValidator.js`.
-- **How Code0 Assisted:** _[Document the actual prompt and Code0 suggestion from your session.]_
-- **What I Independently Verified:** _[Document the exact tests or manual edge-case payloads you ran.]_
-- **Final Outcome:** _[Document what was accepted, modified, or rejected.]_
+### Activity 1: Backend Architecture Review
 
-### Activity 2: Priority Sorting & Regex-Safe Search Review *(To Document After Code0 Session)*
-- **Development Task:** Review `priorityRank` severity sorting and regex-escaped search in `server/src/services/issueService.js`.
-- **How Code0 Assisted:** _[Document Code0's analysis or recommendations.]_
-- **What I Independently Verified:** _[Document queries tested against MongoDB and observed sort/filter results.]_
-- **Final Outcome:** _[Document final implementation decision.]_
+**Tool Used:** Code0 VS Code Extension, GitHub Copilot CLI, Visual Studio Code.
 
-### Activity 3: Frontend Error Handling & Accessibility Review *(To Document After Code0 Session)*
-- **Development Task:** Audit `ConnectionErrorBanner`, `ConfirmDialog`, and `IssuesListPage` filter workflows.
-- **How Code0 Assisted:** _[Document UI/accessibility suggestions provided by Code0.]_
-- **What I Independently Verified:** _[Document browser keyboard checks, RTL tests, and error state verification.]_
-- **Final Outcome:** _[Document changes applied or kept.]_
+**Objective:** Understand the backend architecture, request flow, and responsibilities of the major application components.
 
-### Activity 4: Test Coverage & Debugging Session *(To Document After Code0 Session)*
-- **Development Task:** Expand edge-case tests or debug a test/connection failure using Code0.
-- **How Code0 Assisted:** _[Document root-cause analysis or test cases suggested by Code0.]_
-- **What I Independently Verified:** _[Document exact test commands run and pass/fail results.]_
-- **Final Outcome:** _[Document final resolution.]_
+**Scope of Review:**
+- Express application entrypoints and middleware.
+- API routes and controllers.
+- Service-layer responsibilities.
+- Mongoose models and database connection.
+- Authentication and authorization flow.
+- Error handling and database availability checks.
+
+**How Code0 Assisted:**
+- Analyzed the relationship between routes, controllers, services, and models.
+- Explained the request flow from incoming API requests to MongoDB operations.
+- Identified architectural strengths and possible improvement areas.
+- Highlighted considerations involving database transactions, JWT lifecycle, rate limiting, and graceful shutdown.
+
+**Outcome:** Improved understanding of the backend architecture and identified areas for potential future improvements. This was a read-only architecture review.
+
+### Activity 2: Security Vulnerability Assessment
+
+**Tool Used:** Code0 VS Code Extension.
+
+**Objective:** Identify potential security weaknesses in authentication, authorization, account management, and API protection.
+
+**Scope of Review:**
+- JWT secret configuration and token verification.
+- Password handling and authentication.
+- Initial Admin bootstrap process.
+- Role-based access control.
+- CORS configuration.
+- Rate limiting.
+- Database error responses.
+- Activity audit logging.
+
+**How Code0 Assisted:**
+- Identified a potential race condition in concurrent initial Admin bootstrap requests.
+- Highlighted the need to enforce a strong JWT secret in production.
+- Identified concurrency concerns around protecting the final active Admin account.
+- Reviewed limitations of process-local rate limiting.
+- Highlighted possible information exposure in database error responses.
+- Identified consistency risks when issue operations and activity records are written separately.
+
+**Outcome:** The assessment provided prioritized security findings. Follow-up development work addressed selected findings, including the Admin bootstrap concurrency protection and production JWT secret validation, with regression tests added for those changes. Other recommendations were retained as potential future improvements.
+
+### Activity 3: Test Coverage Review
+
+**Tool Used:** Code0 VS Code Extension.
+
+**Objective:** Review the existing automated test files and Vitest configuration to identify gaps in backend, frontend, database, and integration testing.
+
+**Scope of Review:**
+- Root and server Vitest configurations.
+- Backend issue API tests.
+- Authentication and authorization tests.
+- Admin concurrency tests.
+- Frontend workflow tests.
+- Optional live MongoDB integration tests.
+
+**How Code0 Assisted:**
+- Reviewed existing test coverage for issue CRUD, validation, filtering, pagination, authentication, authorization, and frontend workflows.
+- Identified missing tests for MongoDB transaction rollback and concurrent issue-key generation.
+- Recommended HTTP-level tests for protecting the final active Admin account.
+- Identified gaps in production JWT configuration and concurrent user-registration testing.
+- Recommended additional frontend authentication, API failure-state, and frontend/backend contract tests.
+- Highlighted that optional live integration tests should clearly report when required credentials are unavailable.
+
+**Outcome:** Code0 produced a prioritized list of high-, medium-, and low-priority test gaps, along with suggested test cases to improve reliability and regression coverage.
+
+**Approach:** This was a read-only review of test files and Vitest configuration. The test suites were not executed during this particular review, and the suggested additional tests were not claimed as implemented.
+
+---
+
+## Author
+
+**Project:** DevTrack — Issue Tracking & Bug Management System  
+**Organization:** Frigga Cloud Labs — Engineering Assessment  
+**Repository:** https://github.com/Mano-grd/devtrack-mern-issue-tracker
+
